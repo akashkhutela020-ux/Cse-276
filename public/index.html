@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Adaptive Traffic Signal Agent</title>
+  <title>AI Adaptive Traffic Signal Studio</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
+      --bg: #0b1120;
+      --card: #162033;
+      --card-2: #0f172a;
+      --border: #2b3952;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --green: #22c55e;
@@ -17,6 +18,7 @@
       --red: #ef4444;
       --yellow: #eab308;
       --blue: #38bdf8;
+      --purple: #a78bfa;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -24,105 +26,137 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      padding: 24px;
+      padding: 20px;
     }
-    .container { max-width: 1200px; margin: 0 auto; }
+    .container { max-width: 1280px; margin: 0 auto; }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between;
-      align-items: center; gap: 12px; margin-bottom: 24px;
-      border-bottom: 1px solid var(--border); padding-bottom: 16px;
+      align-items: center; gap: 12px; margin-bottom: 20px;
+      border-bottom: 1px solid var(--border); padding-bottom: 14px;
     }
-    h1 { font-size: 1.6rem; font-weight: 700; }
-    .subtitle { color: var(--muted); font-size: 0.9rem; }
+    h1 { font-size: 1.55rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.88rem; }
     .badge {
       background: rgba(34, 197, 94, 0.15); color: var(--green);
       border: 1px solid rgba(34, 197, 94, 0.4);
-      padding: 4px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      padding: 4px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
     }
     .grid-4 {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px; margin-bottom: 24px;
+      gap: 14px; margin-bottom: 20px;
     }
     .grid-2 {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
-      gap: 20px; margin-bottom: 24px;
+      gap: 18px; margin-bottom: 20px;
     }
     .card {
       background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; padding: 20px;
+      border-radius: 12px; padding: 18px;
     }
-    .card h2 { font-size: 1.05rem; margin-bottom: 12px; color: var(--text); }
-    .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi-value { font-size: 1.7rem; font-weight: 700; margin: 4px 0; color: var(--green); }
-    .kpi-sub { font-size: 0.82rem; color: var(--muted); }
+    .card h2 { font-size: 1.02rem; margin-bottom: 12px; color: var(--text); }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.65rem; font-weight: 700; margin: 4px 0; color: var(--green); }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); }
     .controls {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 16px; align-items: end; margin-bottom: 18px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px; align-items: end; margin-bottom: 14px;
     }
-    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
     input[type="range"], select {
       width: 100%; accent-color: var(--blue);
-      background: #0f172a; color: var(--text); border: 1px solid var(--border);
-      border-radius: 6px; padding: 6px 8px;
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 8px; font-size: 0.85rem;
+    }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      justify-content: space-between; padding: 10px 12px;
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 8px; margin-bottom: 16px;
+    }
+    .toolbar-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .toggle-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 0.82rem; color: var(--text); cursor: pointer;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 6px 11px; border-radius: 6px; margin-bottom: 0;
     }
     button {
       background: var(--blue); color: #0f172a; font-weight: 700;
-      border: none; border-radius: 8px; padding: 10px 18px; cursor: pointer;
-      font-size: 0.9rem; transition: opacity 0.15s;
+      border: none; border-radius: 7px; padding: 8px 14px; cursor: pointer;
+      font-size: 0.84rem; transition: opacity 0.15s;
+    }
+    button.secondary {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
     }
     button:hover { opacity: 0.9; }
     button:disabled { opacity: 0.5; cursor: wait; }
-    .intersection-box {
-      display: flex; flex-wrap: wrap; gap: 24px; align-items: center;
-      justify-content: space-around; padding: 12px 0;
+    .sim-layout {
+      display: grid; grid-template-columns: 320px 1fr; gap: 20px; align-items: start;
     }
-    .road-diagram {
-      position: relative; width: 240px; height: 240px;
-      background: #0f172a; border-radius: 12px; border: 1px solid var(--border);
-      overflow: hidden;
+    .canvas-wrap {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
     }
-    .road-ew {
-      position: absolute; top: 85px; left: 0; width: 100%; height: 70px;
-      background: #334155;
+    #intersectionCanvas {
+      border-radius: 12px; border: 1px solid var(--border); background: #090e1a;
+      max-width: 100%; height: auto;
     }
-    .road-ns {
-      position: absolute; left: 85px; top: 0; width: 70px; height: 100%;
-      background: #334155;
+    .em-banner {
+      display: none; font-size: 0.78rem; font-weight: 700; color: #fecaca;
+      background: rgba(239, 68, 68, 0.2); border: 1px solid var(--red);
+      padding: 4px 10px; border-radius: 999px;
     }
-    .light {
-      position: absolute; width: 18px; height: 18px; border-radius: 50%;
-      border: 2px solid #0f172a; transition: background 0.2s, box-shadow 0.2s;
+    .em-banner.active { display: inline-block; }
+    .stat-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px; margin-bottom: 14px;
     }
-    .light-ew { top: 111px; left: 62px; }
-    .light-ns { top: 62px; left: 111px; }
-    .q-badge {
-      position: absolute; background: rgba(15,23,42,0.9);
-      padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;
+    .mini-stat {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 11px;
+    }
+    .mini-stat span { display: block; font-size: 0.74rem; color: var(--muted); }
+    .mini-stat strong { font-size: 0.98rem; }
+    table {
+      width: 100%; border-collapse: collapse; font-size: 0.83rem;
+      background: var(--card-2); border-radius: 8px; overflow: hidden;
       border: 1px solid var(--border);
     }
-    .q-ew-label { top: 108px; left: 8px; }
-    .q-ns-label { top: 10px; left: 95px; }
-    .sim-stats { flex: 1; min-width: 240px; }
-    .stat-row {
-      display: flex; justify-content: space-between;
-      padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem;
+    th, td {
+      padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border);
     }
-    .stat-row:last-child { border-bottom: none; }
-    canvas { max-height: 290px; }
-    @media (max-width: 540px) { .grid-2 { grid-template-columns: 1fr; } }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    tr.active-row { background: rgba(56, 189, 248, 0.1); }
+    .dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px;
+    }
+    .policy-controls {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px;
+    }
+    .policy-controls select { width: auto; min-width: 140px; }
+    .policy-table td, .policy-table th { text-align: center; padding: 10px 6px; }
+    .cell-keep { background: rgba(34, 197, 94, 0.16); color: #86efac; font-weight: 700; }
+    .cell-switch { background: rgba(249, 115, 22, 0.18); color: #fdba74; font-weight: 700; }
+    .policy-sub { display: block; font-size: 0.68rem; font-weight: 400; color: var(--muted); }
+    canvas.chart-canvas { max-height: 290px; }
+    @media (max-width: 860px) {
+      .sim-layout { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <div>
-        <h1>AI-Based Adaptive Traffic Signal Agent</h1>
-        <p class="subtitle">Tabular Q-Learning vs Fixed-Timing (30s/30s) • UCI Metro Interstate I-94 Dataset</p>
+        <h1>AI-Based Adaptive Traffic Signal Studio</h1>
+        <p class="subtitle">Fixed-Timing vs Max-Pressure vs Tabular Q-Learning vs Double Q-Learning • UCI I-94 Dataset</p>
       </div>
-      <span class="badge">Live Interactive Simulator</span>
+      <span class="badge">4 Controllers • Live Interactive Sim</span>
     </header>
 
-    <!-- KPI Cards -->
+    <!-- Live KPI Cards -->
     <div class="grid-4" id="kpi-cards">
       <div class="card">
         <div class="kpi-label">Live Wait Time Reduction</div>
@@ -135,21 +169,29 @@
         <div class="kpi-sub" id="kpi-queue-sub">Loading...</div>
       </div>
       <div class="card">
-        <div class="kpi-label">Live Max Queue Reduction</div>
-        <div class="kpi-value" id="kpi-peak">--</div>
-        <div class="kpi-sub" id="kpi-peak-sub">Loading...</div>
+        <div class="kpi-label">Idle CO₂ Saved (1-Hr)</div>
+        <div class="kpi-value" id="kpi-co2">--</div>
+        <div class="kpi-sub" id="kpi-co2-sub">Loading...</div>
       </div>
       <div class="card">
         <div class="kpi-label">Live Throughput (1-Hr)</div>
-        <div class="kpi-value" id="kpi-offpeak">--</div>
-        <div class="kpi-sub" id="kpi-offpeak-sub">Loading...</div>
+        <div class="kpi-value" id="kpi-tp">--</div>
+        <div class="kpi-sub" id="kpi-tp-sub">Loading...</div>
       </div>
     </div>
 
     <!-- Interactive Simulator -->
-    <div class="card" style="margin-bottom: 24px;">
-      <h2>Interactive 1-Hour Intersection Simulator (Powered by Trained Q-Table API)</h2>
+    <div class="card" style="margin-bottom: 20px;">
+      <h2>Interactive 1-Hour Intersection Simulator</h2>
       <div class="controls">
+        <div>
+          <label>Active AI / Adaptive Controller</label>
+          <select id="model-select">
+            <option value="double_q">Double Q-Learning (384-State + Duration)</option>
+            <option value="q_learning">Tabular Q-Learning (128-State)</option>
+            <option value="max_pressure">Max-Pressure Adaptive (Heuristic)</option>
+          </select>
+        </div>
         <div>
           <label>Preset Time of Day (I-94 Profile)</label>
           <select id="preset-select">
@@ -160,54 +202,110 @@
           </select>
         </div>
         <div>
-          <label>East-West Demand: <strong id="ew-val">4900</strong> veh/hr (I-94 raw)</label>
+          <label>Road Weather Condition</label>
+          <select id="weather-select">
+            <option value="clear">Clear & Dry (100% Flow)</option>
+            <option value="rain">Rainy / Wet (80% Flow)</option>
+            <option value="snow">Snow / Icy (65% Flow)</option>
+          </select>
+        </div>
+        <div>
+          <label>East-West Demand: <strong id="ew-val">4900</strong> veh/hr</label>
           <input type="range" id="ew-slider" min="300" max="7000" step="100" value="4900" />
         </div>
         <div>
-          <label>North-South Demand: <strong id="ns-val">1960</strong> veh/hr (40% default)</label>
+          <label>North-South Demand: <strong id="ns-val">1960</strong> veh/hr</label>
           <input type="range" id="ns-slider" min="100" max="4000" step="100" value="1960" />
         </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <label class="toggle-pill">
+            <input type="checkbox" id="emergency-toggle" />
+            Emergency Vehicle Preemption (15m / 30m / 45m)
+          </label>
+          <button id="run-sim-btn">Replay</button>
+          <button id="pause-btn" class="secondary">Pause</button>
+          <select id="speed-select" style="width:auto;">
+            <option value="80">1x Speed</option>
+            <option value="40" selected>2x Speed</option>
+            <option value="16">5x Speed</option>
+          </select>
+          <button id="seed-btn" class="secondary">New Traffic Seed</button>
+        </div>
+        <div id="sim-status" style="font-size:0.78rem;color:var(--muted);">Ready</div>
+      </div>
+
+      <div class="sim-layout">
+        <div class="canvas-wrap">
+          <canvas id="intersectionCanvas" width="320" height="320"></canvas>
+          <span id="em-banner" class="em-banner">EMERGENCY VEHICLE PRIORITY ACTIVE</span>
+        </div>
+
         <div>
-          <button id="run-sim-btn">Run 1-Hour Simulation</button>
-          <div id="sim-status" style="font-size:0.75rem;color:var(--muted);margin-top:6px;"></div>
+          <div class="stat-grid">
+            <div class="mini-stat"><span>Simulated Time</span><strong id="sim-time">0 s / 3600 s</strong></div>
+            <div class="mini-stat"><span>Active Signal Phase</span><strong id="sim-phase">--</strong></div>
+            <div class="mini-stat"><span>Live Queues (EW / NS)</span><strong id="sim-queues">0 / 0 veh</strong></div>
+            <div class="mini-stat"><span>Phase Switches (1-Hr)</span><strong id="sim-switches">--</strong></div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Controller</th>
+                <th>Avg Wait</th>
+                <th>Avg Queue</th>
+                <th>Max Queue</th>
+                <th>Throughput</th>
+                <th>CO₂ (kg)</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-tbody">
+              <tr><td colspan="6" style="text-align:center;color:var(--muted);">Running simulation...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <div class="intersection-box">
-        <div class="road-diagram">
-          <div class="road-ew"></div>
-          <div class="road-ns"></div>
-          <div class="light light-ew" id="light-ew"></div>
-          <div class="light light-ns" id="light-ns"></div>
-          <div class="q-badge q-ew-label">EW: <span id="live-q-ew">0</span></div>
-          <div class="q-badge q-ns-label">NS: <span id="live-q-ns">0</span></div>
-        </div>
-        <div class="sim-stats">
-          <div class="stat-row"><span>Simulated Time</span><strong id="sim-time">0 s / 3600 s</strong></div>
-          <div class="stat-row"><span>AI Avg Waiting Time</span><strong id="sim-ai-wait" style="color:var(--green)">--</strong></div>
-          <div class="stat-row"><span>Fixed Avg Waiting Time</span><strong id="sim-fix-wait" style="color:var(--orange)">--</strong></div>
-          <div class="stat-row"><span>AI Max Queue</span><strong id="sim-ai-max">--</strong></div>
-          <div class="stat-row"><span>Fixed Max Queue</span><strong id="sim-fix-max">--</strong></div>
-          <div class="stat-row"><span>Wait Time Improvement</span><strong id="sim-imp" style="color:var(--green)">--</strong></div>
-        </div>
-      </div>
-      <canvas id="liveChart" style="margin-top: 12px;"></canvas>
+      <canvas id="liveChart" class="chart-canvas" style="margin-top: 16px;"></canvas>
     </div>
 
-    <!-- Offline Benchmark Charts -->
+    <!-- Policy Inspector + Wait Comparison -->
+    <div class="grid-2">
+      <div class="card">
+        <h2>AI Policy Inspector (Learned Q-Table Brain)</h2>
+        <div class="policy-controls">
+          <select id="policy-phase">
+            <option value="0">Phase: East-West Green</option>
+            <option value="1">Phase: North-South Green</option>
+          </select>
+          <select id="policy-dur">
+            <option value="0">Green Elapsed: &lt; 20s</option>
+            <option value="1">Green Elapsed: 20s – 39s</option>
+            <option value="2">Green Elapsed: ≥ 40s</option>
+          </select>
+        </div>
+        <table class="policy-table" id="policy-grid"></table>
+      </div>
+
+      <div class="card">
+        <h2>Average Waiting Time Across Controllers</h2>
+        <canvas id="waitChart" class="chart-canvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Offline Benchmarks -->
     <div class="grid-2">
       <div class="card">
         <h2>24-Hour Sample Day Queue Length (<span id="sample-date">--</span>)</h2>
-        <canvas id="dayChart"></canvas>
+        <canvas id="dayChart" class="chart-canvas"></canvas>
       </div>
       <div class="card">
-        <h2>Average Waiting Time: Fixed vs AI Agent</h2>
-        <canvas id="waitChart"></canvas>
+        <h2>RL Training Reward Curve (15-Ep Moving Avg)</h2>
+        <canvas id="rewardChart" class="chart-canvas"></canvas>
       </div>
-    </div>
-    <div class="card">
-      <h2>Q-Learning Training Reward Curve (250 Episodes)</h2>
-      <canvas id="rewardChart"></canvas>
     </div>
   </div>
 
@@ -218,14 +316,22 @@
     let animTimer = null;
     let simAbortCtrl = null;
     let sliderDebounce = null;
+    let currentSeed = 42;
+    let isPaused = false;
+    let playbackIdx = 0;
+    let currentTimeline = [];
+
+    const WEATHER_MULT = { clear: 1.0, rain: 0.80, snow: 0.65 };
+    const EMERGENCY_STEPS = [180, 360, 540];
+    const QUEUE_LABELS = ['Low (0-3)', 'Med (4-10)', 'High (11-25)', 'Jam (>25)'];
 
     async function init() {
       try {
         const res = await fetch('/model_data.json');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         modelData = await res.json();
-        renderKPIs();
         renderStaticCharts();
+        renderPolicyGrid();
         await runSimulation();
       } catch (err) {
         console.error('Initialization failed:', err);
@@ -238,75 +344,163 @@
       return ((base - ai) / base) * 100;
     }
 
-    function formatSignedPct(val) {
-      return (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
-    }
-
     function setDeltaText(el, val) {
-      el.textContent = formatSignedPct(val);
+      el.textContent = (val >= 0 ? '+' : '') + val.toFixed(1) + '%';
       el.style.color = val >= 0 ? 'var(--green)' : 'var(--orange)';
     }
 
-    function renderKPIs(liveData = null) {
-      const f = liveData ? liveData.fixed : modelData.evaluation.fixed;
-      const a = liveData ? liveData.ai : modelData.evaluation.ai;
+    function renderKPIs(data) {
+      const f = data.fixed;
+      const a = data.ai;
 
       setDeltaText(document.getElementById('kpi-wait'), pctValue(f.avg_wait_sec, a.avg_wait_sec));
-      document.getElementById('kpi-wait-sub').textContent = `${a.avg_wait_sec}s AI vs ${f.avg_wait_sec}s Fixed`;
+      document.getElementById('kpi-wait-sub').textContent = `${a.avg_wait_sec}s Active vs ${f.avg_wait_sec}s Fixed`;
 
       setDeltaText(document.getElementById('kpi-queue'), pctValue(f.avg_queue, a.avg_queue));
-      document.getElementById('kpi-queue-sub').textContent = `${a.avg_queue} veh AI vs ${f.avg_queue} veh Fixed`;
+      document.getElementById('kpi-queue-sub').textContent = `${a.avg_queue} veh Active vs ${f.avg_queue} veh Fixed`;
 
-      setDeltaText(document.getElementById('kpi-peak'), pctValue(f.max_queue, a.max_queue));
-      document.getElementById('kpi-peak-sub').textContent = `${a.max_queue} veh AI vs ${f.max_queue} veh Fixed`;
+      const co2Saved = Number((f.co2_kg - a.co2_kg).toFixed(2));
+      const co2El = document.getElementById('kpi-co2');
+      co2El.textContent = (co2Saved >= 0 ? '+' : '') + co2Saved + ' kg';
+      co2El.style.color = co2Saved >= 0 ? 'var(--green)' : 'var(--orange)';
+      document.getElementById('kpi-co2-sub').textContent = `${a.co2_kg} kg Active vs ${f.co2_kg} kg Fixed`;
 
-      if (liveData) {
-        const tpEl = document.getElementById('kpi-offpeak');
-        tpEl.textContent = `${a.throughput} veh/hr`;
-        tpEl.style.color = 'var(--blue)';
-        document.getElementById('kpi-offpeak-sub').textContent = `Fixed: ${f.throughput} veh/hr • I-94 Benchmark: +91.9%`;
-      } else {
-        document.getElementById('kpi-offpeak').textContent = `${a.throughput_per_hr} veh/hr`;
-        document.getElementById('kpi-offpeak-sub').textContent = `Fixed: ${f.throughput_per_hr} veh/hr`;
+      const tpEl = document.getElementById('kpi-tp');
+      tpEl.textContent = `${a.throughput} veh/hr`;
+      tpEl.style.color = 'var(--blue)';
+      document.getElementById('kpi-tp-sub').textContent = `Fixed: ${f.throughput} veh/hr • Max Queue: ${a.max_queue} vs ${f.max_queue}`;
+    }
+
+    function renderComparisonTable(data, activeModel) {
+      const rows = [
+        { key: 'fixed', label: 'Fixed-Timing (30s/30s)', color: '#f97316', d: data.fixed },
+        { key: 'max_pressure', label: 'Max-Pressure Adaptive', color: '#a78bfa', d: data.max_pressure },
+        { key: 'q_learning', label: 'Tabular Q-Learning (128)', color: '#38bdf8', d: data.q_learning },
+        { key: 'double_q', label: 'Double Q-Learning (384)', color: '#22c55e', d: data.double_q }
+      ];
+      const bestWait = Math.min(...rows.map(r => r.d.avg_wait_sec));
+      const tbody = document.getElementById('comparison-tbody');
+      tbody.innerHTML = rows.map(r => {
+        const isActive = r.key === activeModel;
+        const isBest = r.d.avg_wait_sec === bestWait;
+        return `
+          <tr class="${isActive ? 'active-row' : ''}">
+            <td><span class="dot" style="background:${r.color}"></span>${r.label}${isActive ? ' ★' : ''}</td>
+            <td style="font-weight:${isBest ? '700' : '400'};color:${isBest ? 'var(--green)' : 'inherit'}">${r.d.avg_wait_sec}s</td>
+            <td>${r.d.avg_queue}</td>
+            <td>${r.d.max_queue}</td>
+            <td>${r.d.throughput}</td>
+            <td>${r.d.co2_kg}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function renderPolicyGrid() {
+      if (!modelData) return;
+      const modelKey = document.getElementById('model-select').value;
+      const phase = Number(document.getElementById('policy-phase').value);
+      const durBin = Number(document.getElementById('policy-dur').value);
+      const hour = Number(document.getElementById('preset-select').value.split(',')[0]);
+      const hBin = binHour(hour);
+      const durSelect = document.getElementById('policy-dur');
+      durSelect.disabled = modelKey !== 'double_q';
+
+      const grid = document.getElementById('policy-grid');
+      if (modelKey === 'max_pressure') {
+        let html = '<thead><tr><th>EW \\ NS</th>' + QUEUE_LABELS.map(l => `<th>${l}</th>`).join('') + '</tr></thead><tbody>';
+        const qReps = [2, 7, 18, 35];
+        for (let ew = 0; ew < 4; ew++) {
+          html += `<tr><th>${QUEUE_LABELS[ew]}</th>`;
+          for (let ns = 0; ns < 4; ns++) {
+            const qE = qReps[ew], qN = qReps[ns];
+            const sw = phase === 0 ? ((qE === 0 && qN > 0) || qN > qE + 2) : ((qN === 0 && qE > 0) || qE > qN + 2);
+            html += `<td class="${sw ? 'cell-switch' : 'cell-keep'}">${sw ? 'SWITCH' : 'KEEP'}<span class="policy-sub">Pressure Rule</span></td>`;
+          }
+          html += '</tr>';
+        }
+        grid.innerHTML = html + '</tbody>';
+        return;
       }
+
+      const useDouble = modelKey === 'double_q' && modelData.double_q_table;
+      let html = '<thead><tr><th>EW \\ NS</th>' + QUEUE_LABELS.map(l => `<th>${l}</th>`).join('') + '</tr></thead><tbody>';
+      for (let ew = 0; ew < 4; ew++) {
+        html += `<tr><th>${QUEUE_LABELS[ew]}</th>`;
+        for (let ns = 0; ns < 4; ns++) {
+          const qVals = useDouble
+            ? modelData.double_q_table[ew][ns][phase][durBin][hBin]
+            : modelData.q_table[ew][ns][phase][hBin];
+          const sw = qVals[1] > qVals[0];
+          const margin = Math.abs(qVals[0] - qVals[1]).toFixed(1);
+          html += `<td class="${sw ? 'cell-switch' : 'cell-keep'}">${sw ? 'SWITCH' : 'KEEP'}<span class="policy-sub">ΔQ ${margin}</span></td>`;
+        }
+        html += '</tr>';
+      }
+      grid.innerHTML = html + '</tbody>';
+    }
+
+    function movingAvg(arr, w) {
+      return arr.map((_, i) => {
+        const start = Math.max(0, i - w + 1);
+        const slice = arr.slice(start, i + 1);
+        return Number((slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(1));
+      });
     }
 
     function renderStaticCharts() {
       const sd = modelData.sample_day;
       document.getElementById('sample-date').textContent = sd.date;
 
+      const dayDatasets = [
+        { label: 'Fixed-Timing', data: sd.fixed_queues, borderColor: '#f97316', tension: 0.25, pointRadius: 1.5 },
+        { label: 'Q-Learning', data: sd.ai_queues, borderColor: '#38bdf8', tension: 0.25, pointRadius: 1.5 }
+      ];
+      if (sd.max_pressure_queues) {
+        dayDatasets.push({ label: 'Max-Pressure', data: sd.max_pressure_queues, borderColor: '#a78bfa', tension: 0.25, pointRadius: 1.5 });
+      }
+      if (sd.double_q_queues) {
+        dayDatasets.push({ label: 'Double Q-Learning', data: sd.double_q_queues, borderColor: '#22c55e', tension: 0.25, pointRadius: 1.5 });
+      }
+
       new Chart(document.getElementById('dayChart'), {
         type: 'line',
-        data: {
-          labels: sd.hours.map(h => h + ':00'),
-          datasets: [
-            { label: 'Fixed-Timing', data: sd.fixed_queues, borderColor: '#f97316', tension: 0.25 },
-            { label: 'AI Q-Learning', data: sd.ai_queues, borderColor: '#22c55e', tension: 0.25 }
-          ]
-        },
+        data: { labels: sd.hours.map(h => h + ':00'), datasets: dayDatasets },
         options: { plugins: { legend: { labels: { color: '#f1f5f9' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
       });
 
-      const f = modelData.evaluation.fixed, a = modelData.evaluation.ai;
+      const f = modelData.evaluation.fixed;
+      const ql = modelData.evaluation.ai;
+      const dq = modelData.evaluation.double_q || ql;
+      const mp = modelData.evaluation.max_pressure || ql;
+
       waitChart = new Chart(document.getElementById('waitChart'), {
         type: 'bar',
         data: {
-          labels: ['Live Traffic', 'I-94 Overall', 'I-94 Peak', 'I-94 Off-Peak'],
+          labels: ['Live Scenario', 'I-94 Overall', 'I-94 Peak', 'I-94 Off-Peak'],
           datasets: [
-            { label: 'Fixed-Timing (s)', data: [f.avg_wait_sec, f.avg_wait_sec, f.peak_avg_wait_sec, f.offpeak_avg_wait_sec], backgroundColor: '#f97316' },
-            { label: 'AI Agent (s)', data: [a.avg_wait_sec, a.avg_wait_sec, a.peak_avg_wait_sec, a.offpeak_avg_wait_sec], backgroundColor: '#22c55e' }
+            { label: 'Fixed (s)', data: [f.avg_wait_sec, f.avg_wait_sec, f.peak_avg_wait_sec, f.offpeak_avg_wait_sec], backgroundColor: '#f97316' },
+            { label: 'Max-Pressure (s)', data: [mp.avg_wait_sec, mp.avg_wait_sec, mp.peak_avg_wait_sec, mp.offpeak_avg_wait_sec], backgroundColor: '#a78bfa' },
+            { label: 'Q-Learning (s)', data: [ql.avg_wait_sec, ql.avg_wait_sec, ql.peak_avg_wait_sec, ql.offpeak_avg_wait_sec], backgroundColor: '#38bdf8' },
+            { label: 'Double Q (s)', data: [dq.avg_wait_sec, dq.avg_wait_sec, dq.peak_avg_wait_sec, dq.offpeak_avg_wait_sec], backgroundColor: '#22c55e' }
           ]
         },
         options: { plugins: { legend: { labels: { color: '#f1f5f9' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
       });
 
-      const rewards = modelData.training_rewards;
+      const qlRewards = movingAvg(modelData.training_rewards, 15);
+      const rewardDatasets = [
+        { label: 'Tabular Q-Learning (15-Ep MA)', data: qlRewards, borderColor: '#38bdf8', pointRadius: 0, borderWidth: 2 }
+      ];
+      if (modelData.double_q_training_rewards) {
+        rewardDatasets.push({
+          label: 'Double Q-Learning (15-Ep MA)',
+          data: movingAvg(modelData.double_q_training_rewards, 15),
+          borderColor: '#22c55e', pointRadius: 0, borderWidth: 2
+        });
+      }
       new Chart(document.getElementById('rewardChart'), {
         type: 'line',
-        data: {
-          labels: rewards.map((_, i) => i + 1),
-          datasets: [{ label: 'Episode Reward', data: rewards, borderColor: '#38bdf8', pointRadius: 0, borderWidth: 1.5 }]
-        },
+        data: { labels: qlRewards.map((_, i) => i + 1), datasets: rewardDatasets },
         options: { plugins: { legend: { labels: { color: '#f1f5f9' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
       });
     }
@@ -321,6 +515,7 @@
 
     function poissonSample(lam, rand) {
       if (lam <= 0) return 0;
+      if (lam > 30) return Math.max(0, Math.round(lam + Math.sqrt(lam) * (rand() + rand() + rand() - 1.5)));
       const L = Math.exp(-lam);
       let k = 0, p = 1.0;
       while (p > L) {
@@ -344,13 +539,20 @@
       return 0;
     }
 
-    function runOneHourLocal(ewVol, nsVol, hour, mode, seed) {
+    function binDuration(sec) {
+      if (sec < 20) return 0;
+      if (sec < 40) return 1;
+      return 2;
+    }
+
+    function runOneHourLocal(ewVol, nsVol, hour, mode, seed, weather = 'clear', emergency = false) {
       const rand = seededRng(seed);
       const cfg = modelData.config;
       const qTable = modelData.q_table;
+      const dqTable = modelData.double_q_table || qTable;
       const stepS = cfg.step_seconds;
       const yellowS = cfg.yellow_lost_seconds;
-      const satRate = cfg.saturation_rate;
+      const satRate = cfg.saturation_rate * (WEATHER_MULT[weather] || 1.0);
       const scale = cfg.demand_scale_factor;
       const minGreen = cfg.min_green_seconds;
       const maxGreen = cfg.max_green_seconds;
@@ -362,17 +564,31 @@
       const hBin = binHour(hour);
 
       let qEw = 0, qNs = 0, phase = 0, phaseElapsed = 0, carry = 0.0;
-      let totalWaitSec = 0.0, totalQSum = 0, maxQ = 0, departedTotal = 0;
+      let totalWaitSec = 0.0, totalQSum = 0, maxQ = 0, departedTotal = 0, switches = 0;
       const timeline = [];
 
       for (let s = 0; s < steps; s++) {
+        const emActive = emergency && EMERGENCY_STEPS.some(es => s >= es && s < es + 4);
+        const emCorridor = Math.floor(s / 180) % 2 === 1 ? 1 : 0;
+
         let action;
         if (mode === 'fixed') {
           action = phaseElapsed >= fixedGreen ? 1 : 0;
+        } else if (emActive && phase !== emCorridor) {
+          action = 1;
+        } else if (emActive && phase === emCorridor) {
+          action = 0;
         } else if (phaseElapsed < minGreen) {
           action = 0;
         } else if (phaseElapsed >= maxGreen) {
           action = 1;
+        } else if (mode === 'max_pressure') {
+          action = phase === 0
+            ? (((qEw === 0 && qNs > 0) || qNs > qEw + 2) ? 1 : 0)
+            : (((qNs === 0 && qEw > 0) || qEw > qNs + 2) ? 1 : 0);
+        } else if (mode === 'double_q' && modelData.double_q_table) {
+          const qVals = dqTable[binQueue(qEw)][binQueue(qNs)][phase][binDuration(phaseElapsed)][hBin];
+          action = qVals[0] >= qVals[1] ? 0 : 1;
         } else {
           const qVals = qTable[binQueue(qEw)][binQueue(qNs)][phase][hBin];
           action = qVals[0] >= qVals[1] ? 0 : 1;
@@ -380,6 +596,7 @@
 
         let effGreen;
         if (action === 1) {
+          switches += 1;
           phase = 1 - phase;
           phaseElapsed = stepS;
           carry = 0.0;
@@ -412,7 +629,15 @@
         if (qTot > maxQ) maxQ = qTot;
 
         if (s % 6 === 0) {
-          timeline.push({ sec: (s + 1) * stepS, q_ew: qEw, q_ns: qNs, phase, switched: action === 1 });
+          timeline.push({
+            sec: (s + 1) * stepS,
+            q_ew: qEw,
+            q_ns: qNs,
+            phase,
+            phase_elapsed: phaseElapsed,
+            switched: action === 1,
+            emergency: emActive ? emCorridor : -1
+          });
         }
       }
 
@@ -421,78 +646,197 @@
         avg_queue: Number((totalQSum / steps).toFixed(2)),
         max_queue: maxQ,
         throughput: departedTotal,
+        switches,
+        co2_kg: Number((totalWaitSec * 0.00065).toFixed(2)),
         timeline
       };
     }
 
+    function drawIntersection(pt, weather) {
+      const canvas = document.getElementById('intersectionCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      const roadW = 86;
+      const cx = W / 2, cy = H / 2;
+
+      ctx.fillStyle = weather === 'snow' ? '#132033' : '#0b1220';
+      ctx.fillRect(0, 0, W, H);
+
+      // Roads
+      ctx.fillStyle = '#263244';
+      ctx.fillRect(0, cy - roadW / 2, W, roadW);
+      ctx.fillRect(cx - roadW / 2, 0, roadW, H);
+
+      // Center dashed lines
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(0, cy); ctx.lineTo(cx - roadW / 2, cy);
+      ctx.moveTo(cx + roadW / 2, cy); ctx.lineTo(W, cy);
+      ctx.moveTo(cx, 0); ctx.lineTo(cx, cy - roadW / 2);
+      ctx.moveTo(cx, cy + roadW / 2); ctx.lineTo(cx, H);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Stop lines
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - roadW / 2 - 4, cy + 4); ctx.lineTo(cx - roadW / 2 - 4, cy + roadW / 2 - 4);
+      ctx.moveTo(cx + roadW / 2 + 4, cy - roadW / 2 + 4); ctx.lineTo(cx + roadW / 2 + 4, cy - 4);
+      ctx.moveTo(cx - roadW / 2 + 4, cy - roadW / 2 - 4); ctx.lineTo(cx - 4, cy - roadW / 2 - 4);
+      ctx.moveTo(cx + 4, cy + roadW / 2 + 4); ctx.lineTo(cx + roadW / 2 - 4, cy + roadW / 2 + 4);
+      ctx.stroke();
+
+      // Queued vehicles (EW split across eastbound/westbound, NS across southbound/northbound)
+      const ewCars = Math.min(pt.q_ew, 18);
+      const nsCars = Math.min(pt.q_ns, 18);
+      const ewColor = pt.emergency === 0 ? '#ef4444' : '#38bdf8';
+      const nsColor = pt.emergency === 1 ? '#ef4444' : '#a78bfa';
+
+      ctx.fillStyle = ewColor;
+      for (let i = 0; i < Math.ceil(ewCars / 2); i++) {
+        ctx.fillRect(cx - roadW / 2 - 20 - i * 11, cy + 12, 8, 14);
+      }
+      for (let i = 0; i < Math.floor(ewCars / 2); i++) {
+        ctx.fillRect(cx + roadW / 2 + 12 + i * 11, cy - 26, 8, 14);
+      }
+
+      ctx.fillStyle = nsColor;
+      for (let i = 0; i < Math.ceil(nsCars / 2); i++) {
+        ctx.fillRect(cx - 26, cy - roadW / 2 - 20 - i * 11, 14, 8);
+      }
+      for (let i = 0; i < Math.floor(nsCars / 2); i++) {
+        ctx.fillRect(cx + 12, cy + roadW / 2 + 12 + i * 11, 14, 8);
+      }
+
+      // Traffic lights
+      const ewLightColor = pt.phase === 0 ? (pt.switched ? '#eab308' : '#22c55e') : '#ef4444';
+      const nsLightColor = pt.phase === 1 ? (pt.switched ? '#eab308' : '#22c55e') : '#ef4444';
+
+      function drawLight(x, y, col) {
+        ctx.beginPath();
+        ctx.arc(x, y, 9, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      drawLight(cx - roadW / 2 - 14, cy + roadW / 2 + 14, ewLightColor);
+      drawLight(cx + roadW / 2 + 14, cy - roadW / 2 - 14, nsLightColor);
+
+      // Corner HUD badges
+      ctx.fillStyle = 'rgba(15,23,42,0.88)';
+      ctx.fillRect(8, 8, 92, 24);
+      ctx.fillRect(W - 100, 8, 92, 24);
+      ctx.fillStyle = '#f1f5f9';
+      ctx.font = 'bold 12px system-ui';
+      ctx.fillText(`EW Q: ${pt.q_ew}`, 16, 24);
+      ctx.fillText(`NS Q: ${pt.q_ns}`, W - 92, 24);
+    }
+
+    function stepAnimation() {
+      if (isPaused || !currentTimeline.length) return;
+      if (playbackIdx >= currentTimeline.length) {
+        clearInterval(animTimer);
+        animTimer = null;
+        return;
+      }
+      const pt = currentTimeline[playbackIdx++];
+      const weather = document.getElementById('weather-select').value;
+      drawIntersection(pt, weather);
+      document.getElementById('sim-time').textContent = `${pt.sec} s / 3600 s`;
+      document.getElementById('sim-queues').textContent = `${pt.q_ew} / ${pt.q_ns} veh`;
+      const phaseEl = document.getElementById('sim-phase');
+      phaseEl.textContent = (pt.phase === 0 ? 'EW Green' : 'NS Green') + ` (${pt.phase_elapsed || 5}s)`;
+      phaseEl.style.color = pt.phase === 0 ? 'var(--blue)' : 'var(--purple)';
+      document.getElementById('em-banner').classList.toggle('active', pt.emergency !== -1);
+    }
+
+    function startAnimation(timeline) {
+      if (animTimer) clearInterval(animTimer);
+      currentTimeline = timeline;
+      playbackIdx = 0;
+      isPaused = false;
+      document.getElementById('pause-btn').textContent = 'Pause';
+      const delay = Number(document.getElementById('speed-select').value);
+      stepAnimation();
+      animTimer = setInterval(stepAnimation, delay);
+    }
+
     function scheduleLiveSimulation() {
       if (sliderDebounce) clearTimeout(sliderDebounce);
-      sliderDebounce = setTimeout(() => {
-        runSimulation();
-      }, 100);
+      sliderDebounce = setTimeout(() => { runSimulation(); }, 100);
     }
 
     async function runSimulation() {
-      const btn = document.getElementById('run-sim-btn');
       const statusEl = document.getElementById('sim-status');
       if (simAbortCtrl) simAbortCtrl.abort();
       const ctrl = new AbortController();
       simAbortCtrl = ctrl;
 
-      statusEl.textContent = 'Updating live simulation...';
       const ew = Number(document.getElementById('ew-slider').value);
       const ns = Number(document.getElementById('ns-slider').value);
       const hour = Number(document.getElementById('preset-select').value.split(',')[0]);
+      const weather = document.getElementById('weather-select').value;
+      const emergency = document.getElementById('emergency-toggle').checked;
+      const model = document.getElementById('model-select').value;
+
+      statusEl.textContent = 'Updating simulation...';
 
       let data;
       try {
         const res = await fetch('/api/simulate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ew_volume: ew, ns_volume: ns, hour, seed: 42 }),
+          body: JSON.stringify({ ew_volume: ew, ns_volume: ns, hour, seed: currentSeed, weather, emergency, model }),
           signal: ctrl.signal
         });
-        if (!res.ok) throw new Error(`API returned ${res.status}`);
+        if (!res.ok) throw new Error(`API ${res.status}`);
         data = await res.json();
-        statusEl.textContent = `Live (Python API) • EW ${ew} / NS ${ns} veh/hr @ ${String(hour).padStart(2, '0')}:00`;
+        if (!data.double_q || !data.max_pressure || !data.q_learning) {
+          throw new Error('Legacy API shape');
+        }
+        statusEl.textContent = `Live (Python API) • Seed ${currentSeed} • ${weather.toUpperCase()}`;
       } catch (err) {
         if (err.name === 'AbortError') return;
-        console.warn('API unavailable, using client-side Q-table fallback:', err);
-        data = {
-          fixed: runOneHourLocal(ew, ns, hour, 'fixed', 42),
-          ai: runOneHourLocal(ew, ns, hour, 'ai', 42)
-        };
-        statusEl.textContent = `Live (Client Q-Table) • EW ${ew} / NS ${ns} veh/hr @ ${String(hour).padStart(2, '0')}:00`;
-      } finally {
-        btn.disabled = false;
+        const fixed = runOneHourLocal(ew, ns, hour, 'fixed', currentSeed, weather, emergency);
+        const max_pressure = runOneHourLocal(ew, ns, hour, 'max_pressure', currentSeed, weather, emergency);
+        const q_learning = runOneHourLocal(ew, ns, hour, 'ai', currentSeed, weather, emergency);
+        const double_q = runOneHourLocal(ew, ns, hour, 'double_q', currentSeed, weather, emergency);
+        const ai = { max_pressure, q_learning, double_q }[model] || double_q;
+        data = { fixed, max_pressure, q_learning, double_q, ai };
+        statusEl.textContent = `Live (Client Q-Table) • Seed ${currentSeed} • ${weather.toUpperCase()}`;
       }
 
       renderKPIs(data);
+      renderComparisonTable(data, model);
+      document.getElementById('sim-switches').textContent = `${data.ai.switches} (Fixed: ${data.fixed.switches})`;
 
       if (waitChart) {
         waitChart.data.datasets[0].data[0] = data.fixed.avg_wait_sec;
-        waitChart.data.datasets[1].data[0] = data.ai.avg_wait_sec;
+        waitChart.data.datasets[1].data[0] = data.max_pressure.avg_wait_sec;
+        waitChart.data.datasets[2].data[0] = data.q_learning.avg_wait_sec;
+        waitChart.data.datasets[3].data[0] = data.double_q.avg_wait_sec;
         waitChart.update('none');
       }
 
-      document.getElementById('sim-ai-wait').textContent = data.ai.avg_wait_sec + ' s/veh';
-      document.getElementById('sim-fix-wait').textContent = data.fixed.avg_wait_sec + ' s/veh';
-      document.getElementById('sim-ai-max').textContent = data.ai.max_queue + ' veh';
-      document.getElementById('sim-fix-max').textContent = data.fixed.max_queue + ' veh';
-      setDeltaText(document.getElementById('sim-imp'), pctValue(data.fixed.avg_wait_sec, data.ai.avg_wait_sec));
-
       const labels = data.ai.timeline.map(p => Math.round(p.sec / 60) + 'm');
-      const aiQ = data.ai.timeline.map(p => p.q_ew + p.q_ns);
-      const fixQ = data.fixed.timeline.map(p => p.q_ew + p.q_ns);
-
       if (liveChart) liveChart.destroy();
       liveChart = new Chart(document.getElementById('liveChart'), {
         type: 'line',
         data: {
           labels,
           datasets: [
-            { label: 'Fixed-Timing Total Queue', data: fixQ, borderColor: '#f97316', pointRadius: 0 },
-            { label: 'AI Agent Total Queue', data: aiQ, borderColor: '#22c55e', pointRadius: 0 }
+            { label: 'Fixed-Timing', data: data.fixed.timeline.map(p => p.q_ew + p.q_ns), borderColor: '#f97316', pointRadius: 0, borderWidth: 1.8 },
+            { label: 'Max-Pressure', data: data.max_pressure.timeline.map(p => p.q_ew + p.q_ns), borderColor: '#a78bfa', pointRadius: 0, borderWidth: 1.8 },
+            { label: 'Q-Learning', data: data.q_learning.timeline.map(p => p.q_ew + p.q_ns), borderColor: '#38bdf8', pointRadius: 0, borderWidth: 1.8 },
+            { label: 'Double Q-Learning', data: data.double_q.timeline.map(p => p.q_ew + p.q_ns), borderColor: '#22c55e', pointRadius: 0, borderWidth: 2.2 }
           ]
         },
         options: {
@@ -502,29 +846,7 @@
         }
       });
 
-      if (animTimer) clearInterval(animTimer);
-      let idx = 0;
-      const tl = data.ai.timeline;
-      animTimer = setInterval(() => {
-        if (idx >= tl.length) { clearInterval(animTimer); return; }
-        const pt = tl[idx++];
-        document.getElementById('sim-time').textContent = `${pt.sec} s / 3600 s`;
-        document.getElementById('live-q-ew').textContent = pt.q_ew;
-        document.getElementById('live-q-ns').textContent = pt.q_ns;
-        const ewLight = document.getElementById('light-ew');
-        const nsLight = document.getElementById('light-ns');
-        if (pt.phase === 0) {
-          ewLight.style.background = pt.switched ? '#eab308' : '#22c55e';
-          ewLight.style.boxShadow = '0 0 12px #22c55e';
-          nsLight.style.background = '#ef4444';
-          nsLight.style.boxShadow = 'none';
-        } else {
-          nsLight.style.background = pt.switched ? '#eab308' : '#22c55e';
-          nsLight.style.boxShadow = '0 0 12px #22c55e';
-          ewLight.style.background = '#ef4444';
-          ewLight.style.boxShadow = 'none';
-        }
-      }, 60);
+      startAnimation(data.ai.timeline);
     }
 
     document.getElementById('ew-slider').addEventListener('input', e => {
@@ -542,9 +864,31 @@
       const ns = Math.round(vol * 0.4);
       document.getElementById('ns-slider').value = ns;
       document.getElementById('ns-val').textContent = ns;
+      renderPolicyGrid();
       runSimulation();
     });
+    document.getElementById('model-select').addEventListener('change', () => {
+      renderPolicyGrid();
+      runSimulation();
+    });
+    document.getElementById('weather-select').addEventListener('change', runSimulation);
+    document.getElementById('emergency-toggle').addEventListener('change', runSimulation);
     document.getElementById('run-sim-btn').addEventListener('click', runSimulation);
+    document.getElementById('seed-btn').addEventListener('click', () => {
+      currentSeed = Math.floor(Math.random() * 9000) + 100;
+      runSimulation();
+    });
+    document.getElementById('pause-btn').addEventListener('click', e => {
+      isPaused = !isPaused;
+      e.target.textContent = isPaused ? 'Resume' : 'Pause';
+    });
+    document.getElementById('speed-select').addEventListener('change', e => {
+      if (!currentTimeline.length) return;
+      if (animTimer) clearInterval(animTimer);
+      animTimer = setInterval(stepAnimation, Number(e.target.value));
+    });
+    document.getElementById('policy-phase').addEventListener('change', renderPolicyGrid);
+    document.getElementById('policy-dur').addEventListener('change', renderPolicyGrid);
 
     init();
   </script>

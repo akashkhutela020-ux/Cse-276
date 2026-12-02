@@ -288,6 +288,32 @@ def _bin_hour(hour: int) -> int:
     return 0  # Night (22-5)
 
 
+def _bin_duration(elapsed_sec: int) -> int:
+    """Discretize current phase duration into 3 bins: early, mid, long."""
+    if elapsed_sec < 20:
+        return 0
+    if elapsed_sec < 40:
+        return 1
+    return 2
+
+
+class MaxPressureController:
+    """Classic queue-actuated Max-Pressure controller with min/max green bounds."""
+
+    def select_action(self, sim: IntersectionSim) -> int:
+        if sim.phase_elapsed < MIN_GREEN_SECONDS:
+            return 0
+        if sim.phase_elapsed >= MAX_GREEN_SECONDS:
+            return 1
+        if sim.phase == 0:
+            if (sim.q_ew == 0 and sim.q_ns > 0) or (sim.q_ns > sim.q_ew + 2):
+                return 1
+            return 0
+        if (sim.q_ns == 0 and sim.q_ew > 0) or (sim.q_ew > sim.q_ns + 2):
+            return 1
+        return 0
+
+
 class QLearningAgent:
     """Tabular Q-learning traffic signal agent."""
 
@@ -343,12 +369,84 @@ class QLearningAgent:
         self.epsilon = max(EPSILON_MIN, self.epsilon * EPSILON_DECAY)
 
 
+class DoubleQLearningAgent:
+    """Double Q-learning agent with phase-duration awareness (384 states)."""
+
+    def __init__(self, seed: int = SEED) -> None:
+        # State: (ew_bin[4], ns_bin[4], phase[2], dur_bin[3], hour_bucket[4]) -> Action[2]
+        shape = (4, 4, 2, 3, 4, 2)
+        self.q1 = np.zeros(shape, dtype=np.float64)
+        self.q2 = np.zeros(shape, dtype=np.float64)
+        self.epsilon = EPSILON_START
+        self.rng = np.random.default_rng(seed)
+
+    def get_state(
+        self, sim: IntersectionSim, hour: int
+    ) -> Tuple[int, int, int, int, int]:
+        return (
+            _bin_queue(sim.q_ew),
+            _bin_queue(sim.q_ns),
+            sim.phase,
+            _bin_duration(sim.phase_elapsed),
+            _bin_hour(hour),
+        )
+
+    def select_action(
+        self, sim: IntersectionSim, hour: int, greedy: bool = False
+    ) -> Tuple[int, bool]:
+        if sim.phase_elapsed < MIN_GREEN_SECONDS:
+            return 0, False
+        if sim.phase_elapsed >= MAX_GREEN_SECONDS:
+            return 1, False
+
+        state = self.get_state(sim, hour)
+        if not greedy and self.rng.random() < self.epsilon:
+            return int(self.rng.integers(0, 2)), True
+
+        q_vals = self.q1[state] + self.q2[state]
+        if q_vals[0] == q_vals[1]:
+            return 0, True
+        return int(np.argmax(q_vals)), True
+
+    def update(
+        self,
+        state: Tuple[int, int, int, int, int],
+        action: int,
+        reward: float,
+        next_state: Tuple[int, int, int, int, int],
+    ) -> None:
+        if self.rng.random() < 0.5:
+            best_next_a = int(np.argmax(self.q1[next_state]))
+            td_target = reward + GAMMA * float(self.q2[next_state][best_next_a])
+            self.q1[state][action] += ALPHA * (
+                td_target - self.q1[state][action]
+            )
+        else:
+            best_next_a = int(np.argmax(self.q2[next_state]))
+            td_target = reward + GAMMA * float(self.q1[next_state][best_next_a])
+            self.q2[state][action] += ALPHA * (
+                td_target - self.q2[state][action]
+            )
+
+    def decay_epsilon(self) -> None:
+        self.epsilon = max(EPSILON_MIN, self.epsilon * EPSILON_DECAY)
+
+    @property
+    def q_table(self) -> np.ndarray:
+        return (self.q1 + self.q2) / 2.0
+
+
 # =============================================================================
 # 4. Training & Evaluation Routines
 # =============================================================================
-def train_agent(train_df: pd.DataFrame, seed: int = SEED) -> Tuple[QLearningAgent, List[float]]:
-    """Train tabular Q-learning agent on 24-hour episodes from the training split."""
-    agent = QLearningAgent(seed=seed)
+def train_agent(
+    train_df: pd.DataFrame,
+    agent_cls: type = QLearningAgent,
+    seed: int = SEED,
+    label: str = "Q-learning",
+) -> Tuple[QLearningAgent | DoubleQLearningAgent, List[float]]:
+    """Train a tabular RL agent on 24-hour episodes from the training split."""
+    agent = agent_cls(seed=seed)
     sim_rng = np.random.default_rng(seed + 1)
     sim = IntersectionSim()
 
@@ -358,7 +456,7 @@ def train_agent(train_df: pd.DataFrame, seed: int = SEED) -> Tuple[QLearningAgen
     max_start = len(train_df) - HOURS_PER_EPISODE
 
     episode_rewards: List[float] = []
-    print(f"[Train] Training Q-learning agent for {NUM_EPISODES} episodes...")
+    print(f"[Train] Training {label} agent for {NUM_EPISODES} episodes...")
 
     for ep in range(NUM_EPISODES):
         start_idx = int(sim_rng.integers(0, max_start))
@@ -409,13 +507,13 @@ class EvalMetrics:
 
 def evaluate_controller(
     test_df: pd.DataFrame,
-    controller: FixedTimingController | QLearningAgent,
+    controller: FixedTimingController | MaxPressureController | QLearningAgent | DoubleQLearningAgent,
     seed: int = SEED,
 ) -> EvalMetrics:
     """Evaluate a controller across the entire test split using a fixed seed."""
     rng = np.random.default_rng(seed)
     sim = IntersectionSim()
-    is_agent = isinstance(controller, QLearningAgent)
+    is_agent = isinstance(controller, (QLearningAgent, DoubleQLearningAgent))
 
     ew_rates = test_df["ew_rate"].to_numpy()
     ns_rates = test_df["ns_rate"].to_numpy()
@@ -506,46 +604,53 @@ def _pct_improvement(baseline: float, agent: float, higher_is_better: bool = Fal
     return ((baseline - agent) / baseline) * 100.0
 
 
-def print_comparison(fixed: EvalMetrics, ai: EvalMetrics) -> None:
-    print("\n" + "=" * 72)
+def print_comparison(
+    fixed: EvalMetrics,
+    max_p: EvalMetrics,
+    ai: EvalMetrics,
+    double_q: EvalMetrics,
+) -> None:
+    print("\n" + "=" * 90)
     print("EVALUATION RESULTS (Test Split: Last 20% Chronological)")
-    print("=" * 72)
+    print("=" * 90)
     rows = [
-        ("Avg Waiting Time (s/veh)", fixed.avg_wait_sec, ai.avg_wait_sec, False),
-        ("Avg Queue Length (veh)", fixed.avg_queue, ai.avg_queue, False),
-        ("Max Queue Length (veh)", float(fixed.max_queue), float(ai.max_queue), False),
-        ("Throughput (veh/hour)", fixed.throughput_per_hr, ai.throughput_per_hr, True),
-        ("Peak Avg Wait (s/veh)", fixed.peak_avg_wait_sec, ai.peak_avg_wait_sec, False),
-        ("Peak Avg Queue (veh)", fixed.peak_avg_queue, ai.peak_avg_queue, False),
-        ("Off-Peak Avg Wait (s/veh)", fixed.offpeak_avg_wait_sec, ai.offpeak_avg_wait_sec, False),
-        ("Off-Peak Avg Queue (veh)", fixed.offpeak_avg_queue, ai.offpeak_avg_queue, False),
+        ("Avg Waiting Time (s/veh)", fixed.avg_wait_sec, max_p.avg_wait_sec, ai.avg_wait_sec, double_q.avg_wait_sec),
+        ("Avg Queue Length (veh)", fixed.avg_queue, max_p.avg_queue, ai.avg_queue, double_q.avg_queue),
+        ("Max Queue Length (veh)", float(fixed.max_queue), float(max_p.max_queue), float(ai.max_queue), float(double_q.max_queue)),
+        ("Throughput (veh/hour)", fixed.throughput_per_hr, max_p.throughput_per_hr, ai.throughput_per_hr, double_q.throughput_per_hr),
+        ("Peak Avg Wait (s/veh)", fixed.peak_avg_wait_sec, max_p.peak_avg_wait_sec, ai.peak_avg_wait_sec, double_q.peak_avg_wait_sec),
+        ("Off-Peak Avg Wait (s/veh)", fixed.offpeak_avg_wait_sec, max_p.offpeak_avg_wait_sec, ai.offpeak_avg_wait_sec, double_q.offpeak_avg_wait_sec),
     ]
-    print(f"{'Metric':<28} {'Fixed-Timing':>14} {'AI Agent':>14} {'Improvement':>13}")
-    print("-" * 72)
-    for label, f_val, a_val, hib in rows:
-        imp = _pct_improvement(f_val, a_val, higher_is_better=hib)
-        print(f"{label:<28} {f_val:>14.2f} {a_val:>14.2f} {imp:>+12.2f}%")
-    print("=" * 72 + "\n")
+    print(f"{'Metric':<28} {'Fixed':>12} {'Max-Press':>12} {'Q-Learning':>12} {'Double-Q':>12}")
+    print("-" * 90)
+    for label, f_val, m_val, a_val, d_val in rows:
+        print(f"{label:<28} {f_val:>12.2f} {m_val:>12.2f} {a_val:>12.2f} {d_val:>12.2f}")
+    print("=" * 90 + "\n")
 
 
 def save_plots(
     episode_rewards: List[float],
+    double_q_rewards: List[float],
     fixed: EvalMetrics,
+    max_p: EvalMetrics,
     ai: EvalMetrics,
+    double_q: EvalMetrics,
     test_df: pd.DataFrame,
     out_dir: str,
 ) -> None:
     plt.style.use("seaborn-v0_8-whitegrid")
 
-    # 1. Training Reward Curve
+    # 1. Training Reward Curve (Q-Learning vs Double Q-Learning)
     fig, ax = plt.subplots(figsize=(8, 4.5))
     episodes = np.arange(1, len(episode_rewards) + 1)
-    ax.plot(episodes, episode_rewards, alpha=0.35, color="#4C72B0", label="Episode Reward")
     window = 15
     if len(episode_rewards) >= window:
-        ma = pd.Series(episode_rewards).rolling(window=window).mean()
-        ax.plot(episodes, ma, color="#C44E52", linewidth=2.0, label=f"{window}-Ep Moving Avg")
-    ax.set_title("Q-Learning Training Reward Curve")
+        ax.plot(episodes, pd.Series(episode_rewards).rolling(window=window).mean(), color="#4C72B0", linewidth=2.0, label="Q-Learning (15-Ep MA)")
+        ax.plot(episodes, pd.Series(double_q_rewards).rolling(window=window).mean(), color="#55A868", linewidth=2.0, label="Double Q-Learning (15-Ep MA)")
+    else:
+        ax.plot(episodes, episode_rewards, label="Q-Learning")
+        ax.plot(episodes, double_q_rewards, label="Double Q-Learning")
+    ax.set_title("RL Training Reward Curve: Q-Learning vs Double Q-Learning")
     ax.set_xlabel("Episode (24 Hours Each)")
     ax.set_ylabel("Total Episode Reward")
     ax.legend()
@@ -553,27 +658,25 @@ def save_plots(
     fig.savefig(os.path.join(out_dir, "training_reward_curve.png"), dpi=150)
     plt.close(fig)
 
-    # 2. Average Waiting Time: Fixed vs AI (Overall, Peak, Off-Peak)
-    fig, ax = plt.subplots(figsize=(7.5, 4.5))
+    # 2. Average Waiting Time Comparison
+    fig, ax = plt.subplots(figsize=(8.5, 4.5))
     categories = ["Overall", "Peak (7-9 AM, 4-6 PM)", "Off-Peak"]
-    fixed_vals = [fixed.avg_wait_sec, fixed.peak_avg_wait_sec, fixed.offpeak_avg_wait_sec]
-    ai_vals = [ai.avg_wait_sec, ai.peak_avg_wait_sec, ai.offpeak_avg_wait_sec]
     x = np.arange(len(categories))
-    width = 0.35
-    b1 = ax.bar(x - width / 2, fixed_vals, width, label="Fixed-Timing (30s/30s)", color="#DD8452")
-    b2 = ax.bar(x + width / 2, ai_vals, width, label="AI Q-Learning Agent", color="#55A868")
-    ax.bar_label(b1, fmt="%.1f s", padding=3, fontsize=9)
-    ax.bar_label(b2, fmt="%.1f s", padding=3, fontsize=9)
+    width = 0.2
+    ax.bar(x - 1.5 * width, [fixed.avg_wait_sec, fixed.peak_avg_wait_sec, fixed.offpeak_avg_wait_sec], width, label="Fixed (30s/30s)", color="#DD8452")
+    ax.bar(x - 0.5 * width, [max_p.avg_wait_sec, max_p.peak_avg_wait_sec, max_p.offpeak_avg_wait_sec], width, label="Max-Pressure", color="#8172B3")
+    ax.bar(x + 0.5 * width, [ai.avg_wait_sec, ai.peak_avg_wait_sec, ai.offpeak_avg_wait_sec], width, label="Q-Learning", color="#4C72B0")
+    ax.bar(x + 1.5 * width, [double_q.avg_wait_sec, double_q.peak_avg_wait_sec, double_q.offpeak_avg_wait_sec], width, label="Double Q-Learning", color="#55A868")
     ax.set_xticks(x)
     ax.set_xticklabels(categories)
     ax.set_ylabel("Average Waiting Time (seconds / vehicle)")
-    ax.set_title("Average Vehicle Waiting Time: Fixed-Timing vs AI Agent")
+    ax.set_title("Average Vehicle Waiting Time Across Signal Controllers")
     ax.legend()
     fig.tight_layout()
     fig.savefig(os.path.join(out_dir, "avg_waiting_time_comparison.png"), dpi=150)
     plt.close(fig)
 
-    # 3. Queue Length over a 24-Hour Sample Day (first complete 00:00-23:00 day in test)
+    # 3. Queue Length over a 24-Hour Sample Day
     zero_indices = test_df.index[test_df["hour"] == 0].tolist()
     sample_start = zero_indices[0] if zero_indices and zero_indices[0] + 24 <= len(test_df) else 0
     sample_slice = slice(sample_start, sample_start + 24)
@@ -581,22 +684,10 @@ def save_plots(
     sample_date = test_df["date_time"].iloc[sample_start].strftime("%Y-%m-%d")
 
     fig, ax = plt.subplots(figsize=(8.5, 4.5))
-    ax.plot(
-        sample_hours,
-        fixed.hourly_avg_queues[sample_slice],
-        marker="o",
-        linewidth=2.0,
-        color="#DD8452",
-        label="Fixed-Timing (30s/30s)",
-    )
-    ax.plot(
-        sample_hours,
-        ai.hourly_avg_queues[sample_slice],
-        marker="s",
-        linewidth=2.0,
-        color="#55A868",
-        label="AI Q-Learning Agent",
-    )
+    ax.plot(sample_hours, fixed.hourly_avg_queues[sample_slice], marker="o", linewidth=1.8, color="#DD8452", label="Fixed-Timing")
+    ax.plot(sample_hours, max_p.hourly_avg_queues[sample_slice], marker="^", linewidth=1.8, color="#8172B3", label="Max-Pressure")
+    ax.plot(sample_hours, ai.hourly_avg_queues[sample_slice], marker="s", linewidth=1.8, color="#4C72B0", label="Q-Learning")
+    ax.plot(sample_hours, double_q.hourly_avg_queues[sample_slice], marker="D", linewidth=1.8, color="#55A868", label="Double Q-Learning")
     ax.set_title(f"Average Queue Length Over 24-Hour Sample Day ({sample_date})")
     ax.set_xlabel("Hour of Day")
     ax.set_ylabel("Average Total Queue Length (vehicles)")
@@ -612,6 +703,19 @@ def save_plots(
     print("  - queue_length_24h_sample.png")
 
 
+def _metrics_to_dict(m: EvalMetrics) -> Dict:
+    return {
+        "avg_wait_sec": round(m.avg_wait_sec, 2),
+        "avg_queue": round(m.avg_queue, 2),
+        "max_queue": int(m.max_queue),
+        "throughput_per_hr": round(m.throughput_per_hr, 2),
+        "peak_avg_wait_sec": round(m.peak_avg_wait_sec, 2),
+        "peak_avg_queue": round(m.peak_avg_queue, 2),
+        "offpeak_avg_wait_sec": round(m.offpeak_avg_wait_sec, 2),
+        "offpeak_avg_queue": round(m.offpeak_avg_queue, 2),
+    }
+
+
 # =============================================================================
 # Main Entrypoint
 # =============================================================================
@@ -625,31 +729,63 @@ def main() -> None:
         print(f"\nERROR: {err}")
         return
 
-    agent, episode_rewards = train_agent(train_df, seed=SEED)
+    agent, episode_rewards = train_agent(train_df, QLearningAgent, seed=SEED, label="Q-Learning")
+    double_q_agent, double_q_rewards = train_agent(
+        train_df, DoubleQLearningAgent, seed=SEED + 10, label="Double Q-Learning"
+    )
 
     fixed_controller = FixedTimingController()
+    max_p_controller = MaxPressureController()
     print("[Eval] Evaluating Fixed-Timing baseline on test split...")
     fixed_metrics = evaluate_controller(test_df, fixed_controller, seed=SEED + 100)
 
-    print("[Eval] Evaluating AI Q-Learning Agent on test split...")
+    print("[Eval] Evaluating Max-Pressure Adaptive controller on test split...")
+    max_p_metrics = evaluate_controller(test_df, max_p_controller, seed=SEED + 100)
+
+    print("[Eval] Evaluating Q-Learning Agent on test split...")
     ai_metrics = evaluate_controller(test_df, agent, seed=SEED + 100)
 
-    print_comparison(fixed_metrics, ai_metrics)
-    save_plots(episode_rewards, fixed_metrics, ai_metrics, test_df, project_dir)
+    print("[Eval] Evaluating Double Q-Learning Agent on test split...")
+    double_q_metrics = evaluate_controller(test_df, double_q_agent, seed=SEED + 100)
+
+    print_comparison(fixed_metrics, max_p_metrics, ai_metrics, double_q_metrics)
+    save_plots(
+        episode_rewards,
+        double_q_rewards,
+        fixed_metrics,
+        max_p_metrics,
+        ai_metrics,
+        double_q_metrics,
+        test_df,
+        project_dir,
+    )
     export_web_artifacts(
-        agent, episode_rewards, fixed_metrics, ai_metrics, test_df, project_dir
+        agent,
+        double_q_agent,
+        episode_rewards,
+        double_q_rewards,
+        fixed_metrics,
+        max_p_metrics,
+        ai_metrics,
+        double_q_metrics,
+        test_df,
+        project_dir,
     )
 
 
 def export_web_artifacts(
     agent: QLearningAgent,
+    double_q_agent: DoubleQLearningAgent,
     episode_rewards: List[float],
+    double_q_rewards: List[float],
     fixed: EvalMetrics,
+    max_p: EvalMetrics,
     ai: EvalMetrics,
+    double_q: EvalMetrics,
     test_df: pd.DataFrame,
     out_dir: str,
 ) -> None:
-    """Export trained Q-table, metrics, and 24h sample data for the web UI & Vercel API."""
+    """Export trained Q-tables, metrics, and 24h sample data for the web UI & Vercel API."""
     zero_indices = test_df.index[test_df["hour"] == 0].tolist()
     sample_start = (
         zero_indices[0]
@@ -661,6 +797,7 @@ def export_web_artifacts(
 
     payload = {
         "q_table": agent.q_table.tolist(),
+        "double_q_table": double_q_agent.q_table.tolist(),
         "config": {
             "step_seconds": STEP_SECONDS,
             "yellow_lost_seconds": YELLOW_LOST_SECONDS,
@@ -672,27 +809,12 @@ def export_web_artifacts(
             "ns_demand_ratio": NS_DEMAND_RATIO,
         },
         "training_rewards": [round(float(r), 1) for r in episode_rewards],
+        "double_q_training_rewards": [round(float(r), 1) for r in double_q_rewards],
         "evaluation": {
-            "fixed": {
-                "avg_wait_sec": round(fixed.avg_wait_sec, 2),
-                "avg_queue": round(fixed.avg_queue, 2),
-                "max_queue": int(fixed.max_queue),
-                "throughput_per_hr": round(fixed.throughput_per_hr, 2),
-                "peak_avg_wait_sec": round(fixed.peak_avg_wait_sec, 2),
-                "peak_avg_queue": round(fixed.peak_avg_queue, 2),
-                "offpeak_avg_wait_sec": round(fixed.offpeak_avg_wait_sec, 2),
-                "offpeak_avg_queue": round(fixed.offpeak_avg_queue, 2),
-            },
-            "ai": {
-                "avg_wait_sec": round(ai.avg_wait_sec, 2),
-                "avg_queue": round(ai.avg_queue, 2),
-                "max_queue": int(ai.max_queue),
-                "throughput_per_hr": round(ai.throughput_per_hr, 2),
-                "peak_avg_wait_sec": round(ai.peak_avg_wait_sec, 2),
-                "peak_avg_queue": round(ai.peak_avg_queue, 2),
-                "offpeak_avg_wait_sec": round(ai.offpeak_avg_wait_sec, 2),
-                "offpeak_avg_queue": round(ai.offpeak_avg_queue, 2),
-            },
+            "fixed": _metrics_to_dict(fixed),
+            "max_pressure": _metrics_to_dict(max_p),
+            "ai": _metrics_to_dict(ai),
+            "double_q": _metrics_to_dict(double_q),
         },
         "sample_day": {
             "date": test_df["date_time"].iloc[sample_start].strftime("%Y-%m-%d"),
@@ -701,7 +823,9 @@ def export_web_artifacts(
             "ew_rates": [round(float(r), 5) for r in sample_df["ew_rate"].tolist()],
             "ns_rates": [round(float(r), 5) for r in sample_df["ns_rate"].tolist()],
             "fixed_queues": [round(float(q), 2) for q in fixed.hourly_avg_queues[sample_slice]],
+            "max_pressure_queues": [round(float(q), 2) for q in max_p.hourly_avg_queues[sample_slice]],
             "ai_queues": [round(float(q), 2) for q in ai.hourly_avg_queues[sample_slice]],
+            "double_q_queues": [round(float(q), 2) for q in double_q.hourly_avg_queues[sample_slice]],
         },
     }
 
